@@ -1,0 +1,6 @@
+{
+  "name": "ElectroMind AI",
+  "description": "Design. Simulate. Understand. An interactive electronics engineering laboratory for circuit design, numerical simulation, waveform analysis, filter design, and local step-by-step tutoring.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
