@@ -17,8 +17,11 @@ import {
   AlertTriangle,
   Award,
   BookOpen,
+  Cable,
   CheckCircle2,
+  Eraser,
   HelpCircle,
+  MousePointer2,
   Play,
   RotateCcw,
   Sparkles,
@@ -132,6 +135,8 @@ export function BuildAndLearnPage() {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<CircuitNodeData>>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initial.edges);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [activeTool, setActiveTool] = useState<'select' | 'wire' | 'erase'>('select');
+  const [wireStartId, setWireStartId] = useState<string | null>(null);
   const [simResult, setSimResult] = useState<DcSimulationResult | null>(null);
   const [prevSimResult, setPrevSimResult] = useState<DcSimulationResult | null>(null);
   const [simError, setSimError] = useState('');
@@ -372,6 +377,44 @@ export function BuildAndLearnPage() {
 
         {/* CENTER + RIGHT: Canvas & 6-Step Learning Panel */}
         <div className="lg:col-span-9 space-y-5">
+          {/* Dedicated Circuit Tool System Toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#151F33] px-4 py-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#94A3B8] mr-1">
+                Tools:
+              </span>
+              {[
+                { id: 'select', label: 'Select / Move', icon: MousePointer2 },
+                { id: 'wire', label: 'Wire Tool', icon: Cable },
+                { id: 'erase', label: 'Eraser', icon: Eraser },
+              ].map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    setActiveTool(id as typeof activeTool);
+                    setWireStartId(null);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    activeTool === id
+                      ? 'bg-[#3B82F6] text-white'
+                      : 'bg-[#111A2E] text-[#94A3B8] hover:text-white border border-slate-800'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
+            <div className="text-xs text-[#22D3EE]">
+              {activeTool === 'wire' &&
+                (wireStartId
+                  ? 'Click target component to complete wire'
+                  : 'Click source component to start wiring (or drag handles)')}
+              {activeTool === 'erase' && 'Click any component or wire to remove it'}
+              {activeTool === 'select' && 'Drag components or click to edit values'}
+            </div>
+          </div>
+
           {/* Interactive Circuit Canvas */}
           <div className="h-[380px] rounded-xl border border-slate-800 bg-[#0B1020] overflow-hidden relative">
             <ReactFlow
@@ -380,7 +423,40 @@ export function BuildAndLearnPage() {
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
-              onNodeClick={(_, node) => setSelectedId(node.id)}
+              onNodeClick={(_, node) => {
+                if (activeTool === 'erase') {
+                  setNodes((nds) => nds.filter((n) => n.id !== node.id));
+                  setEdges((eds) => eds.filter((e) => e.source !== node.id && e.target !== node.id));
+                  if (selectedId === node.id) setSelectedId(null);
+                  return;
+                }
+                if (activeTool === 'wire') {
+                  if (!wireStartId) {
+                    setWireStartId(node.id);
+                  } else if (wireStartId !== node.id) {
+                    setEdges((eds) =>
+                      addEdge(
+                        {
+                          id: `w_${Date.now()}`,
+                          source: wireStartId,
+                          target: node.id,
+                          animated: Boolean(simResult),
+                          style: { stroke: '#22D3EE', strokeWidth: 2 },
+                        },
+                        eds
+                      )
+                    );
+                    setWireStartId(null);
+                  }
+                  return;
+                }
+                setSelectedId(node.id);
+              }}
+              onEdgeClick={(_, edge) => {
+                if (activeTool === 'erase') {
+                  setEdges((eds) => eds.filter((e) => e.id !== edge.id));
+                }
+              }}
               nodeTypes={nodeTypes}
               fitView
             >

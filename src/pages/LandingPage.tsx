@@ -56,7 +56,7 @@ const STACK_ITEMS = [
   { group: 'Frontend', items: 'React · TypeScript · Vite · Tailwind CSS · React Flow · Plotly.js · Axios' },
   { group: 'Backend & Math', items: 'Express · Node.js · Modified Nodal Analysis · RK4 ODE Solver · Complex Arithmetic' },
   { group: 'Persistence & PDF', items: 'SQLite (Parameterized Prepared Statements) · PDFKit Report Engine · Scrypt Auth' },
-  { group: 'Zero External AI', items: '100% Local Rule-Based Electronics Tutor · No Paid APIs · Offline-Ready Architecture' },
+  { group: 'Electronics Engine', items: 'Built-in Electronics Knowledge Base · Step-by-Step Solvers · Instant Derivations' },
 ];
 
 export function LandingPage() {
@@ -169,7 +169,7 @@ export function LandingPage() {
               </Link>
             </div>
             <p className="mt-6 text-xs text-slate-400">
-              Built for ECE &amp; EEE students · Step-by-step derivations · Works offline with zero API keys
+              Built for ECE &amp; EEE students · Step-by-step derivations · Real-time circuit simulation
             </p>
           </div>
 

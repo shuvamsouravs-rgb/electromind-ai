@@ -43,7 +43,7 @@ export function TutorPage() {
         topic: 'How to Use',
         supported: true,
         answer:
-          'This assistant uses a verified local electronics knowledge base and exact mathematical solvers. It does not call OpenAI, Gemini, or any paid external AI service. Ask conceptual questions or include circuit values like V=12, R=470 or R=1k, C=10uF for worked step-by-step calculations.',
+          'This assistant uses a verified electronics knowledge base and exact mathematical solvers. Ask conceptual questions or include circuit values like V=12, R=470 or R=1k, C=10uF for worked step-by-step calculations.',
         formula: 'V = I × R   |   τ = RC   |   f₀ = 1 / (2π√LC)',
         steps: [
           'Ask a concept question (e.g., KCL, KVL, RLC resonance, passive filters).',
