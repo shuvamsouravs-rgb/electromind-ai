@@ -198,6 +198,54 @@ export function DashboardPage() {
         </div>
       </div>
 
+      {/* Recommended First Experiments for Students */}
+      <div className="mt-6 rounded-xl border border-slate-800 bg-[#0D1322] p-5">
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="font-display text-base font-semibold text-white">Recommended First Experiments</h2>
+            <p className="text-xs text-slate-400">
+              New to ElectroMind? Start with these core electronics lab exercises
+            </p>
+          </div>
+          <Link to="/tutor" className="text-xs text-cyan-400 hover:text-cyan-300">
+            Ask Tutor for help
+          </Link>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            {
+              title: '1. Voltage Divider',
+              desc: 'Verify Vout = Vin·R2/(R1+R2) with step-by-step math.',
+              to: '/calculator?tool=voltage_divider',
+            },
+            {
+              title: '2. RC Charging Curve',
+              desc: 'Observe capacitor voltage Vc(t) across 5 time constants (5τ).',
+              to: '/simulator',
+            },
+            {
+              title: '3. RC Low-Pass Filter',
+              desc: 'Find the −3 dB cutoff frequency and inspect the Bode plot.',
+              to: '/filters',
+            },
+            {
+              title: '4. Build a Schematic',
+              desc: 'Wire resistors, capacitors, and sources on the canvas.',
+              to: '/designer',
+            },
+          ].map((exp) => (
+            <Link
+              key={exp.title}
+              to={exp.to}
+              className="rounded-lg border border-slate-800 bg-[#070B14] p-4 hover:border-blue-500/40 transition-colors"
+            >
+              <p className="text-sm font-semibold text-slate-100">{exp.title}</p>
+              <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{exp.desc}</p>
+            </Link>
+          ))}
+        </div>
+      </div>
+
       {/* Recently Used Calculators */}
       <div className="mt-6 rounded-xl border border-slate-800 bg-[#0D1322] p-5">
         <div className="mb-4 flex items-center justify-between">

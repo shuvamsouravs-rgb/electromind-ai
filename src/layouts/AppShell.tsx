@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  BookOpen,
   Bot,
   Calculator,
   CircuitBoard,
@@ -12,6 +13,7 @@ import {
   LogOut,
   Menu,
   SlidersHorizontal,
+  Sparkles,
   User,
   Waves,
   X,
@@ -20,6 +22,8 @@ import { useAuth } from '../hooks/useAuth';
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/build-and-learn', label: 'Build & Learn Lab', icon: Sparkles },
+  { to: '/learn', label: 'Learn Electronics', icon: BookOpen },
   { to: '/designer', label: 'Circuit Designer', icon: CircuitBoard },
   { to: '/calculator', label: 'Circuit Calculator', icon: Calculator },
   { to: '/simulator', label: 'Circuit Simulator', icon: Activity },
@@ -54,9 +58,9 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100 flex">
+    <div className="min-h-screen bg-[#0B1020] text-[#F8FAFC] flex">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-slate-800/80 bg-[#0A0F1C]">
+      <aside className="hidden lg:flex lg:w-64 lg:shrink-0 lg:flex-col border-r border-slate-800/80 bg-[#111A2E]">
         <div className="flex h-16 items-center px-6 border-b border-slate-800/80">
           <Link to="/" className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
             ElectroMind AI

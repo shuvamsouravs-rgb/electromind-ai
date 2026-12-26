@@ -4,6 +4,8 @@ import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { BuildAndLearnPage } from './pages/BuildAndLearnPage';
+import { LearnElectronicsPage } from './pages/LearnElectronicsPage';
 import { CircuitDesignerPage } from './pages/CircuitDesignerPage';
 import { CircuitCalculatorPage } from './pages/CircuitCalculatorPage';
 import { CircuitSimulatorPage } from './pages/CircuitSimulatorPage';
@@ -24,6 +26,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/build-and-learn" element={<BuildAndLearnPage />} />
+          <Route path="/learn" element={<LearnElectronicsPage />} />
           <Route path="/designer" element={<CircuitDesignerPage />} />
           <Route path="/calculator" element={<CircuitCalculatorPage />} />
           <Route path="/simulator" element={<CircuitSimulatorPage />} />

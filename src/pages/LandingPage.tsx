@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
   ArrowRight,
@@ -102,9 +103,9 @@ export function LandingPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#070B14] text-slate-100">
+    <div className="min-h-screen bg-[#0B1020] text-[#F8FAFC]">
       {/* Top Bar Contract: exactly 3 zones */}
-      <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#070B14]/95 backdrop-blur-sm">
+      <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0B1020]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between gap-8 px-6">
           <Link to="/" className="font-display text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0">
             ElectroMind AI
@@ -154,21 +155,21 @@ export function LandingPage() {
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
               <Link
-                to="/register"
-                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-500 transition-colors whitespace-nowrap"
+                to="/build-and-learn"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#3B82F6] px-6 py-3 text-sm font-semibold text-white hover:bg-blue-500 transition-colors whitespace-nowrap"
               >
-                Get Started
+                Open Build &amp; Learn Lab
                 <ArrowRight className="h-4 w-4" />
               </Link>
               <Link
-                to="/designer"
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#0D1322] px-6 py-3 text-sm font-semibold text-slate-100 hover:border-slate-500 hover:bg-[#131C30] transition-colors whitespace-nowrap"
+                to="/learn"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-[#151F33] px-6 py-3 text-sm font-semibold text-slate-100 hover:border-[#22D3EE]/60 hover:bg-[#111A2E] transition-colors whitespace-nowrap"
               >
-                Explore Circuit Lab
+                Learn Electronics
               </Link>
             </div>
             <p className="mt-6 text-xs text-slate-400">
-              Local numerical engine · Modified Nodal Analysis · Zero paid API keys required
+              Built for ECE &amp; EEE students · Step-by-step derivations · Works offline with zero API keys
             </p>
           </div>
 

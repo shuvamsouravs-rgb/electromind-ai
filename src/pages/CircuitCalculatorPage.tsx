@@ -229,6 +229,21 @@ export function CircuitCalculatorPage() {
       title="Circuit Calculator"
       subtitle="13 mathematical electronics calculators with formulas and step-by-step derivations"
     >
+      {/* SI Prefix Quick Reference for Students */}
+      <div className="mb-6 rounded-xl border border-slate-800 bg-[#0D1322] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-xs font-medium text-slate-300">
+          SI Prefix Quick Reference (convert to base units V, A, Ω, F, H when entering numbers):
+        </span>
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-cyan-300">
+          <span className="rounded bg-[#070B14] px-2 py-0.5 border border-slate-800">p = 10⁻¹²</span>
+          <span className="rounded bg-[#070B14] px-2 py-0.5 border border-slate-800">n = 10⁻⁹</span>
+          <span className="rounded bg-[#070B14] px-2 py-0.5 border border-slate-800">µ = 10⁻⁶</span>
+          <span className="rounded bg-[#070B14] px-2 py-0.5 border border-slate-800">m = 10⁻³</span>
+          <span className="rounded bg-[#070B14] px-2 py-0.5 border border-slate-800">k = 10³</span>
+          <span className="rounded bg-[#070B14] px-2 py-0.5 border border-slate-800">M = 10⁶</span>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Calculator Directory */}
         <div className="lg:col-span-4 xl:col-span-3">
