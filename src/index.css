@@ -2,15 +2,25 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-lavender-soft: #E9DDFE;
+  --color-lavender: #C4B5FD;
+  --color-purple-electric: #8B5CF6;
+  --color-violet-neon: #A855F7;
+  --color-pink-neon: #F472D0;
+  --color-cyan-neon: #38BDF8;
+  --color-deep-purple: #160B2B;
+  --color-midnight-violet: #20103D;
+  --color-ink-purple: #211535;
 }
 
 @layer base {
   html {
-    background-color: #0b1020;
-    color: #f8fafc;
+    background-color: #160B2B;
+    color: #F5F3FF;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
   }
@@ -24,58 +34,258 @@
     color-scheme: dark;
   }
 
-  /* Precision dark scrollbar */
   ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #0b1020;
+    background: #160B2B;
   }
   ::-webkit-scrollbar-thumb {
-    background: #1e293b;
-    border-radius: 4px;
+    background: rgba(139, 92, 246, 0.35);
+    border-radius: 999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #334155;
+    background: rgba(168, 85, 247, 0.58);
   }
 }
 
-/* React Flow dark theme adjustments */
+/* Dual visual environment canvases */
+.em-lavender-canvas {
+  background:
+    radial-gradient(circle at 14% 18%, rgba(255, 255, 255, 0.72) 0%, rgba(233, 221, 254, 0) 42%),
+    radial-gradient(circle at 82% 24%, rgba(168, 85, 247, 0.32) 0%, rgba(196, 181, 253, 0) 48%),
+    radial-gradient(circle at 52% 88%, rgba(56, 189, 248, 0.2) 0%, rgba(233, 221, 254, 0) 45%),
+    linear-gradient(145deg, #EFE7FF 0%, #DDD0FE 42%, #C7B3FC 100%);
+  color: #211535;
+}
+
+.em-workspace-canvas {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(139, 92, 246, 0.2) 0%, rgba(22, 11, 43, 0) 42%),
+    radial-gradient(circle at 88% 16%, rgba(56, 189, 248, 0.12) 0%, rgba(22, 11, 43, 0) 40%),
+    radial-gradient(circle at 60% 92%, rgba(244, 114, 208, 0.12) 0%, rgba(22, 11, 43, 0) 44%),
+    linear-gradient(160deg, #140929 0%, #1C0E38 52%, #130826 100%);
+}
+
+/* Subtle engineering grid background */
+.em-circuit-grid {
+  background-image:
+    linear-gradient(to right, rgba(196, 181, 253, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(196, 181, 253, 0.055) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.em-circuit-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(139, 92, 246, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(139, 92, 246, 0.09) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Glassmorphism surface tiers */
+.em-glass {
+  background: rgba(29, 15, 58, 0.66);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(196, 181, 253, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 12px 32px rgba(8, 3, 20, 0.36);
+}
+
+.em-glass-strong {
+  background: rgba(24, 12, 50, 0.84);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(196, 181, 253, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 20px 52px rgba(6, 2, 16, 0.55);
+}
+
+.em-glass-light {
+  background: rgba(255, 255, 255, 0.5);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 16px 40px rgba(76, 29, 149, 0.12);
+}
+
+.em-glass-light-solid {
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(139, 92, 246, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 12px 32px rgba(76, 29, 149, 0.1);
+}
+
+.em-glass-hover {
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), border-color 200ms ease, box-shadow 200ms ease;
+}
+.em-glass-hover:hover {
+  border-color: rgba(168, 85, 247, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 16px 40px rgba(139, 92, 246, 0.2);
+}
+
+/* Override legacy dark slate utility panels inside the violet workspace smoothly via semantic classes */
+.em-workspace-scope .bg-\[\#0D1322\],
+.em-workspace-scope .bg-\[\#111A2E\] {
+  background-color: rgba(30, 16, 60, 0.68);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-color: rgba(196, 181, 253, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.em-workspace-scope .bg-\[\#070B14\],
+.em-workspace-scope .bg-\[\#0B1020\] {
+  background-color: rgba(17, 8, 36, 0.72);
+  border-color: rgba(196, 181, 253, 0.15);
+}
+
+.em-workspace-scope .border-slate-800,
+.em-workspace-scope .border-slate-800\/80,
+.em-workspace-scope .border-slate-700,
+.em-workspace-scope .border-slate-700\/90 {
+  border-color: rgba(196, 181, 253, 0.17);
+}
+
+/* React Flow futuristic midnight-violet studio adjustments */
 .react-flow__controls button {
-  background: #0d1322 !important;
-  color: #cbd5e1 !important;
-  border-color: #1e293b !important;
+  background: rgba(28, 14, 58, 0.85) !important;
+  color: #e9ddfe !important;
+  border-color: rgba(196, 181, 253, 0.22) !important;
 }
 .react-flow__controls button:hover {
-  background: #172036 !important;
-  color: #f8fafc !important;
+  background: rgba(139, 92, 246, 0.32) !important;
+  color: #ffffff !important;
 }
 .react-flow__attribution {
-  background: rgba(7, 11, 20, 0.75) !important;
-  color: #64748b !important;
+  background: rgba(22, 11, 43, 0.78) !important;
+  color: #a78bfa !important;
   font-size: 10px !important;
 }
-.react-flow__edge-path {
-  stroke: #38bdf8 !important;
-  stroke-width: 2 !important;
-}
-.react-flow__edge.selected .react-flow__edge-path {
-  stroke: #2563eb !important;
-  stroke-width: 3 !important;
-}
 .react-flow__minimap {
-  background-color: #0b1120 !important;
-  border: 1px solid #1e293b !important;
+  background-color: rgba(20, 10, 42, 0.88) !important;
+  border: 1px solid rgba(196, 181, 253, 0.24) !important;
+  border-radius: 10px !important;
 }
 .react-flow__handle {
   width: 10px !important;
   height: 10px !important;
-  background: #06b6d4 !important;
-  border: 2px solid #070b14 !important;
+  background: #38BDF8 !important;
+  border: 2px solid #160B2B !important;
+  transition: transform 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
 }
 .react-flow__handle:hover {
-  background: #3b82f6 !important;
+  background: #F472D0 !important;
+  box-shadow: 0 0 10px rgba(244, 114, 208, 0.7);
+  transform: scale(1.25);
+}
+
+/* Circuit Engineering & Glass Animations */
+@keyframes em-dash-flow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes em-magnetic-pulse {
+  0%, 100% {
+    opacity: 0.28;
+    transform: scaleY(0.92);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scaleY(1.1);
+  }
+}
+
+@keyframes em-led-halo {
+  0%, 100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes em-scope-scan {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+@keyframes em-trace-glow {
+  0% {
+    stroke-dashoffset: 240;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes em-orb-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(24px, -18px, 0) scale(1.06);
+  }
+}
+
+@keyframes em-float-slow {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.em-wire-flow {
+  stroke-dasharray: 8 8;
+  animation: em-dash-flow var(--flow-duration, 1.4s) linear infinite;
+}
+
+.em-magnetic-arc {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: em-magnetic-pulse 1.3s ease-in-out infinite;
+}
+
+.em-led-glow {
+  animation: em-led-halo 1.8s ease-in-out infinite;
+}
+
+.em-scope-scanline {
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.08) 50%, rgba(168, 85, 247, 0.14) 52%, transparent 100%);
+  width: 30%;
+  animation: em-scope-scan 3.4s linear infinite;
+}
+
+.em-trace-animate {
+  stroke-dasharray: 24 216;
+  animation: em-trace-glow 4s linear infinite;
+}
+
+.em-orb-drift {
+  animation: em-orb-drift 14s ease-in-out infinite;
+}
+
+.em-float-slow {
+  animation: em-float-slow 5.5s ease-in-out infinite;
 }
 
 .tabular-nums {
@@ -85,5 +295,14 @@
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .em-wire-flow,
+  .em-magnetic-arc,
+  .em-led-glow,
+  .em-scope-scanline,
+  .em-trace-animate,
+  .em-orb-drift,
+  .em-float-slow {
+    animation: none !important;
   }
 }

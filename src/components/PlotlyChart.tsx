@@ -24,40 +24,40 @@ export function PlotlyChart({ data, layout, height = 340, className = '' }: Plot
       if (!active || !containerRef.current) return;
 
       const baseLayout: Record<string, unknown> = {
-        paper_bgcolor: 'rgba(13, 19, 34, 0)',
-        plot_bgcolor: '#0b1120',
+        paper_bgcolor: 'rgba(22, 11, 43, 0)',
+        plot_bgcolor: 'rgba(16, 8, 34, 0.72)',
         font: {
           family: 'JetBrains Mono, ui-monospace, monospace',
-          color: '#94a3b8',
+          color: '#c4b5fd',
           size: 11,
         },
         margin: { l: 58, r: 22, t: 30, b: 48 },
         xaxis: {
-          gridcolor: '#1e293b',
-          zerolinecolor: '#334155',
-          linecolor: '#334155',
-          tickfont: { color: '#94a3b8', size: 10 },
-          titlefont: { color: '#cbd5e1', size: 11 },
+          gridcolor: 'rgba(196, 181, 253, 0.14)',
+          zerolinecolor: 'rgba(168, 85, 247, 0.35)',
+          linecolor: 'rgba(196, 181, 253, 0.24)',
+          tickfont: { color: '#c4b5fd', size: 10 },
+          titlefont: { color: '#e9ddfe', size: 11 },
         },
         yaxis: {
-          gridcolor: '#1e293b',
-          zerolinecolor: '#334155',
-          linecolor: '#334155',
-          tickfont: { color: '#94a3b8', size: 10 },
-          titlefont: { color: '#cbd5e1', size: 11 },
+          gridcolor: 'rgba(196, 181, 253, 0.14)',
+          zerolinecolor: 'rgba(168, 85, 247, 0.35)',
+          linecolor: 'rgba(196, 181, 253, 0.24)',
+          tickfont: { color: '#c4b5fd', size: 10 },
+          titlefont: { color: '#e9ddfe', size: 11 },
         },
         legend: {
           orientation: 'h',
           y: 1.12,
           x: 0,
-          font: { color: '#cbd5e1', size: 11 },
+          font: { color: '#e9ddfe', size: 11 },
           bgcolor: 'rgba(0,0,0,0)',
         },
         hovermode: 'x unified',
         hoverlabel: {
-          bgcolor: '#0d1322',
-          bordercolor: '#334155',
-          font: { family: 'JetBrains Mono, monospace', color: '#f8fafc', size: 11 },
+          bgcolor: '#20103D',
+          bordercolor: '#A855F7',
+          font: { family: 'JetBrains Mono, monospace', color: '#F5F3FF', size: 11 },
         },
         ...layout,
       };
@@ -92,10 +92,10 @@ export function PlotlyChart({ data, layout, height = 340, className = '' }: Plot
   }, []);
 
   return (
-    <div className={`relative w-full overflow-hidden rounded-lg border border-slate-800 bg-[#0b1120] ${className}`}>
+    <div className={`relative w-full overflow-hidden rounded-xl border border-violet-300/20 bg-[#130826]/75 ${className}`}>
       {!ready && (
         <div
-          className="flex items-center justify-center text-xs font-mono text-slate-500"
+          className="flex items-center justify-center text-xs font-mono text-violet-300/70"
           style={{ height }}
         >
           Rendering plot…

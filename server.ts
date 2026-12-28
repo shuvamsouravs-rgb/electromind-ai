@@ -54,16 +54,46 @@ const loginSchema = z.object({
   password: z.string().min(1).max(128),
 });
 
+const ALL_COMPONENT_TYPES = [
+  'resistor', 'variable_resistor', 'potentiometer', 'capacitor', 'polarized_capacitor',
+  'inductor', 'transformer', 'switch', 'push_button', 'fuse',
+  'diode', 'zener_diode', 'led', 'photodiode', 'schottky_diode', 'rectifier_diode',
+  'npn_transistor', 'pnp_transistor', 'mosfet', 'jfet', 'scr', 'triac',
+  'dc_source', 'ac_source', 'dc_current_source', 'ac_current_source', 'battery', 'ground', 'signal_generator',
+  'opamp', 'comparator', 'voltage_regulator', 'rectifier', 'bridge_rectifier', 'timer_555',
+  'instrumentation_amp', 'amplifier_block',
+  'logic_input', 'logic_output', 'clock_input', 'gate_and', 'gate_or', 'gate_not',
+  'gate_nand', 'gate_nor', 'gate_xor', 'gate_xnor', 'ff_sr', 'ff_jk', 'ff_d', 'ff_t',
+  'mux_2to1', 'demux_1to2', 'encoder_4to2', 'decoder_2to4', 'half_adder', 'full_adder',
+  'counter_2bit', 'shift_register',
+  'filter_rc_lowpass', 'filter_rc_highpass', 'filter_rl', 'filter_rlc_bandpass',
+  'filter_bandstop', 'filter_active_lp', 'filter_active_hp', 'filter_butterworth',
+  'junction', 'input_terminal', 'output_terminal', 'voltage_probe', 'current_probe', 'scope_probe',
+] as const;
+
 const componentSchema = z.object({
   id: z.string().min(1).max(80),
-  type: z.enum(['resistor', 'capacitor', 'inductor', 'dc_source', 'ac_source', 'ground', 'switch']),
+  type: z.enum(ALL_COMPONENT_TYPES),
   label: z.string().min(1).max(40),
   value: z.number().finite(),
   unit: z.string().max(16),
   position: z.object({ x: z.number().finite(), y: z.number().finite() }),
+  rotation: z.number().finite().optional(),
   closed: z.boolean().optional(),
+  blown: z.boolean().optional(),
   frequency: z.number().finite().positive().optional(),
   phase: z.number().finite().optional(),
+  tolerance: z.string().max(20).optional(),
+  voltageRating: z.string().max(20).optional(),
+  currentRating: z.string().max(20).optional(),
+  forwardVoltage: z.number().finite().positive().optional(),
+  ledColor: z.string().max(20).optional(),
+  wiperPercent: z.number().finite().min(0).max(100).optional(),
+  logicState: z.union([z.literal(0), z.literal(1)]).optional(),
+  secondaryValue: z.number().finite().optional(),
+  secondaryUnit: z.string().max(16).optional(),
+  gain: z.number().finite().optional(),
+  mode: z.enum(['analog', 'digital']).optional(),
 });
 
 const wireSchema = z.object({
@@ -72,6 +102,7 @@ const wireSchema = z.object({
   sourceHandle: z.string().max(20),
   target: z.string().min(1).max(80),
   targetHandle: z.string().max(20),
+  wireKind: z.enum(['power', 'ground', 'signal', 'digital']).optional(),
 });
 
 const circuitJsonSchema = z.object({

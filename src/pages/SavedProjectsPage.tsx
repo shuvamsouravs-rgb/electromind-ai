@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Code2, Play, Search, Trash2 } from 'lucide-react';
+import { Code2, Copy, Download, Pencil, Play, Search, Trash2, Upload } from 'lucide-react';
 import { AppShell } from '../layouts/AppShell';
-import { deleteCircuit, extractApiError, fetchCircuits } from '../services/api';
+import {
+  createCircuit,
+  deleteCircuit,
+  extractApiError,
+  fetchCircuits,
+  updateCircuit,
+} from '../services/api';
 import { CIRCUIT_PRESETS } from '../services/circuitPresets';
+import { exportCircuitJson, parseImportedCircuitJson } from '../services/circuitExport';
 import { useAuth } from '../hooks/useAuth';
 import type { SavedCircuitRecord } from '../types/electronics';
 
@@ -15,6 +22,9 @@ export function SavedProjectsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [inspectJson, setInspectJson] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const load = async () => {
     if (!isAuthenticated) return;
@@ -54,17 +64,87 @@ export function SavedProjectsPage() {
     }
   };
 
+  const handleDuplicate = async (item: SavedCircuitRecord) => {
+    try {
+      const created = await createCircuit({
+        circuitName: `${item.circuitName} (Copy)`,
+        description: item.description,
+        circuitJson: item.circuitJson,
+      });
+      setCircuits((prev) => [created, ...prev]);
+    } catch (err) {
+      setError(extractApiError(err));
+    }
+  };
+
+  const handleRenameSubmit = async (item: SavedCircuitRecord) => {
+    const trimmed = renameDraft.trim();
+    if (!trimmed) {
+      setRenamingId(null);
+      return;
+    }
+    try {
+      const updated = await updateCircuit(item.id, {
+        circuitName: trimmed,
+        description: item.description,
+        circuitJson: item.circuitJson,
+      });
+      setCircuits((prev) => prev.map((c) => (c.id === item.id ? updated : c)));
+      setRenamingId(null);
+    } catch (err) {
+      setError(extractApiError(err));
+    }
+  };
+
+  const handleImportJson = async (file: File) => {
+    try {
+      const { name, circuit } = parseImportedCircuitJson(await file.text());
+      if (isAuthenticated) {
+        const created = await createCircuit({
+          circuitName: name,
+          description: 'Imported from JSON file.',
+          circuitJson: circuit,
+        });
+        setCircuits((prev) => [created, ...prev]);
+      } else {
+        navigate('/designer', { state: { circuit, circuitName: name } });
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to import JSON.');
+    }
+  };
+
   return (
     <AppShell
       title="Saved Projects"
       subtitle="Manage schematics stored in your SQLite database or open built-in lab templates"
       actions={
-        <Link
-          to="/designer"
-          className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
-        >
-          New Circuit
-        </Link>
+        <div className="flex items-center gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void handleImportJson(file);
+              e.target.value = '';
+            }}
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-[#111A2E] px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-800"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Import JSON
+          </button>
+          <Link
+            to="/designer"
+            className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-500"
+          >
+            New Circuit
+          </Link>
+        </div>
       }
     >
       {!isAuthenticated ? (
@@ -115,7 +195,29 @@ export function SavedProjectsPage() {
               {filtered.map((item) => (
                 <div key={item.id} className="rounded-xl border border-slate-800 bg-[#0D1322] p-5 flex flex-col justify-between space-y-4">
                   <div>
-                    <h3 className="font-display text-base font-semibold text-white">{item.circuitName}</h3>
+                    {renamingId === item.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          value={renameDraft}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') void handleRenameSubmit(item);
+                            if (e.key === 'Escape') setRenamingId(null);
+                          }}
+                          autoFocus
+                          className="flex-1 rounded border border-blue-500 bg-[#0B1020] px-2 py-1 text-sm text-white focus:outline-none"
+                        />
+                        <button
+                          onClick={() => void handleRenameSubmit(item)}
+                          className="rounded bg-blue-600 px-2 py-1 text-[11px] font-semibold text-white"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    ) : (
+                      <h3 className="font-display text-base font-semibold text-white">{item.circuitName}</h3>
+                    )}
                     <p className="mt-1 text-xs text-slate-400 line-clamp-2">
                       {item.description || 'Saved circuit schematic'}
                     </p>
@@ -125,7 +227,7 @@ export function SavedProjectsPage() {
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/80">
+                  <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-800/80">
                     <button
                       onClick={() =>
                         navigate('/designer', {
@@ -136,7 +238,7 @@ export function SavedProjectsPage() {
                           },
                         })
                       }
-                      className="rounded-lg bg-blue-600/20 border border-blue-500/40 px-3 py-1.5 text-xs font-medium text-blue-300 hover:bg-blue-600/30"
+                      className="rounded-lg bg-blue-600/20 border border-blue-500/40 px-2.5 py-1.5 text-xs font-medium text-blue-300 hover:bg-blue-600/30"
                     >
                       Edit
                     </button>
@@ -151,10 +253,34 @@ export function SavedProjectsPage() {
                           },
                         })
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
                     >
                       <Play className="h-3 w-3" />
-                      Simulate
+                      Sim
+                    </button>
+                    <button
+                      onClick={() => {
+                        setRenamingId(item.id);
+                        setRenameDraft(item.circuitName);
+                      }}
+                      title="Rename circuit"
+                      className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:text-white"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => void handleDuplicate(item)}
+                      title="Duplicate circuit"
+                      className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:text-white"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => exportCircuitJson(item.circuitJson, item.circuitName)}
+                      title="Export JSON"
+                      className="rounded-lg border border-slate-700 p-1.5 text-slate-400 hover:text-cyan-300"
+                    >
+                      <Download className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => setInspectJson(JSON.stringify(item.circuitJson, null, 2))}

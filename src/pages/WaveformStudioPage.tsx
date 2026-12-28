@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppShell } from '../layouts/AppShell';
 import { PlotlyChart } from '../components/PlotlyChart';
+import { GlassPanel } from '../components/GlassUI';
 import { fetchWaveform } from '../services/api';
 import type { WaveformResult } from '../types/electronics';
 
@@ -46,7 +47,7 @@ export function WaveformStudioPage() {
         name: `CH1 · ${waveformType.toUpperCase()} (${amplitude} Vp, ${phaseDeg}°)`,
         type: 'scatter',
         mode: 'lines',
-        line: { color: '#06b6d4', width: 2.5 },
+        line: { color: '#38BDF8', width: 2.6 },
       },
     ];
     if (result.channelB) {
@@ -56,7 +57,7 @@ export function WaveformStudioPage() {
         name: `CH2 · REF SINE (${comparePhaseDeg}°)`,
         type: 'scatter',
         mode: 'lines',
-        line: { color: '#f59e0b', width: 1.8, dash: 'dash' },
+        line: { color: '#F472D0', width: 2, dash: 'dash' },
       });
     }
     return traces;
@@ -64,8 +65,8 @@ export function WaveformStudioPage() {
 
   const chartLayout = useMemo(
     () => ({
-      xaxis: { title: 'Time (ms)', gridcolor: '#1e293b' },
-      yaxis: { title: 'Voltage (V)', gridcolor: '#1e293b' },
+      xaxis: { title: 'Time (ms)', gridcolor: 'rgba(196, 181, 253, 0.14)' },
+      yaxis: { title: 'Voltage (V)', gridcolor: 'rgba(196, 181, 253, 0.14)' },
     }),
     []
   );
@@ -73,21 +74,26 @@ export function WaveformStudioPage() {
   return (
     <AppShell
       title="Waveform Studio"
-      subtitle="Interactive multi-channel signal generator and oscilloscope readout"
+      subtitle="Interactive multi-channel signal generator and translucent digital oscilloscope"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-4 rounded-xl border border-slate-800 bg-[#0D1322] p-5 space-y-4">
-          <h2 className="font-display text-base font-semibold text-white">Signal Controls</h2>
+        <GlassPanel variant="dark-strong" className="lg:col-span-4 p-5 sm:p-6 space-y-4">
+          <div>
+            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-cyan-300">
+              CH1 Function Generator
+            </p>
+            <h2 className="mt-0.5 font-display text-base font-semibold text-white">Signal Controls</h2>
+          </div>
 
           <div className="grid grid-cols-2 gap-2">
             {(['sine', 'square', 'triangle', 'sawtooth'] as const).map((w) => (
               <button
                 key={w}
                 onClick={() => setWaveformType(w)}
-                className={`rounded-lg border px-3 py-2 text-xs font-medium capitalize transition-colors ${
+                className={`rounded-xl border px-3 py-2 text-xs font-semibold capitalize transition-all ${
                   waveformType === w
-                    ? 'border-blue-500 bg-blue-600/20 text-white'
-                    : 'border-slate-700 bg-[#070B14] text-slate-400 hover:text-slate-100'
+                    ? 'border-cyan-300/60 bg-gradient-to-r from-[#8B5CF6]/35 to-[#38BDF8]/25 text-white shadow-[0_0_16px_rgba(56,189,248,0.22)]'
+                    : 'border-violet-300/18 bg-[#120826]/65 text-violet-200/75 hover:border-violet-300/40 hover:text-white'
                 }`}
               >
                 {w} Wave
@@ -95,95 +101,109 @@ export function WaveformStudioPage() {
             ))}
           </div>
 
-          <div>
-            <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-400">Amplitude (Vp)</span>
-              <span className="font-mono text-cyan-400">{amplitude} V</span>
-            </div>
-            <input type="range" min="0.5" max="24" step="0.5" value={amplitude} onChange={(e) => setAmplitude(Number(e.target.value))} className="w-full accent-blue-500" />
-          </div>
-
-          <div>
-            <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-400">Frequency (Hz)</span>
-              <span className="font-mono text-cyan-400">{frequency} Hz</span>
-            </div>
-            <input type="range" min="50" max="5000" step="50" value={frequency} onChange={(e) => setFrequency(Number(e.target.value))} className="w-full accent-blue-500" />
-          </div>
-
-          <div>
-            <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-400">Phase Shift (°)</span>
-              <span className="font-mono text-cyan-400">{phaseDeg}°</span>
-            </div>
-            <input type="range" min="-180" max="180" step="5" value={phaseDeg} onChange={(e) => setPhaseDeg(Number(e.target.value))} className="w-full accent-blue-500" />
-          </div>
-
-          <div>
-            <div className="flex justify-between text-xs mb-1">
-              <span className="text-slate-400">DC Offset (V)</span>
-              <span className="font-mono text-cyan-400">{dcOffset} V</span>
-            </div>
-            <input type="range" min="-10" max="10" step="0.5" value={dcOffset} onChange={(e) => setDcOffset(Number(e.target.value))} className="w-full accent-blue-500" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-3.5 pt-1">
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Duration (ms)</label>
-              <input type="number" min="0.2" max="50" step="0.2" value={durationMs} onChange={(e) => setDurationMs(Number(e.target.value))} className="w-full rounded-lg border border-slate-700 bg-[#070B14] px-3 py-1.5 font-mono text-sm text-white" />
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-violet-200/80">Amplitude (Vp)</span>
+                <span className="font-mono tabular-nums text-cyan-300">{amplitude} V</span>
+              </div>
+              <input type="range" min="0.5" max="24" step="0.5" value={amplitude} onChange={(e) => setAmplitude(Number(e.target.value))} className="w-full accent-[#38BDF8]" />
             </div>
+
             <div>
-              <label className="block text-xs text-slate-400 mb-1">Samples</label>
-              <input type="number" min="60" max="1500" step="20" value={samples} onChange={(e) => setSamples(Number(e.target.value))} className="w-full rounded-lg border border-slate-700 bg-[#070B14] px-3 py-1.5 font-mono text-sm text-white" />
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-violet-200/80">Frequency (Hz)</span>
+                <span className="font-mono tabular-nums text-violet-200">{frequency} Hz</span>
+              </div>
+              <input type="range" min="50" max="5000" step="50" value={frequency} onChange={(e) => setFrequency(Number(e.target.value))} className="w-full accent-[#A855F7]" />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-violet-200/80">Phase Shift (°)</span>
+                <span className="font-mono tabular-nums text-cyan-300">{phaseDeg}°</span>
+              </div>
+              <input type="range" min="-180" max="180" step="5" value={phaseDeg} onChange={(e) => setPhaseDeg(Number(e.target.value))} className="w-full accent-[#38BDF8]" />
+            </div>
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-violet-200/80">DC Offset (V)</span>
+                <span className="font-mono tabular-nums text-violet-200">{dcOffset} V</span>
+              </div>
+              <input type="range" min="-10" max="10" step="0.5" value={dcOffset} onChange={(e) => setDcOffset(Number(e.target.value))} className="w-full accent-[#A855F7]" />
             </div>
           </div>
 
-          <div className="pt-2 border-t border-slate-800 space-y-2">
-            <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <div>
+              <label className="block text-xs text-violet-200/80 mb-1">Duration (ms)</label>
+              <input type="number" min="0.2" max="50" step="0.2" value={durationMs} onChange={(e) => setDurationMs(Number(e.target.value))} className="w-full rounded-xl border border-violet-300/20 bg-[#110724]/80 px-3 py-1.5 font-mono text-sm tabular-nums text-white focus:border-cyan-300 focus:outline-none" />
+            </div>
+            <div>
+              <label className="block text-xs text-violet-200/80 mb-1">Samples</label>
+              <input type="number" min="60" max="1500" step="20" value={samples} onChange={(e) => setSamples(Number(e.target.value))} className="w-full rounded-xl border border-violet-300/20 bg-[#110724]/80 px-3 py-1.5 font-mono text-sm tabular-nums text-white focus:border-cyan-300 focus:outline-none" />
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-violet-300/15 space-y-2.5">
+            <label className="flex items-center gap-2 text-xs text-violet-100 cursor-pointer">
               <input
                 type="checkbox"
                 checked={compareEnabled}
                 onChange={(e) => setCompareEnabled(e.target.checked)}
-                className="accent-blue-500"
+                className="accent-[#F472D0]"
               />
               Show CH2 Reference Sine (Phase Comparison)
             </label>
             {compareEnabled && (
               <div>
                 <div className="flex justify-between text-xs mb-1">
-                  <span className="text-slate-400">CH2 Phase (°)</span>
-                  <span className="font-mono text-amber-400">{comparePhaseDeg}°</span>
+                  <span className="text-violet-200/80">CH2 Phase (°)</span>
+                  <span className="font-mono tabular-nums text-pink-300">{comparePhaseDeg}°</span>
                 </div>
-                <input type="range" min="-180" max="180" step="5" value={comparePhaseDeg} onChange={(e) => setComparePhaseDeg(Number(e.target.value))} className="w-full accent-amber-500" />
+                <input type="range" min="-180" max="180" step="5" value={comparePhaseDeg} onChange={(e) => setComparePhaseDeg(Number(e.target.value))} className="w-full accent-[#F472D0]" />
               </div>
             )}
           </div>
-        </div>
+        </GlassPanel>
 
         <div className="lg:col-span-8 space-y-5">
           {result && (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {[
-                { label: 'Peak Voltage (Vp)', val: result.metrics.peakVoltage, unit: 'V' },
-                { label: 'Peak-to-Peak (Vpp)', val: result.metrics.peakToPeakVoltage, unit: 'V' },
-                { label: 'RMS Voltage (Vrms)', val: result.metrics.rmsVoltage, unit: 'V' },
-                { label: 'Frequency', val: result.metrics.frequency, unit: 'Hz' },
-                { label: 'Time Period (T)', val: (result.metrics.period * 1000).toFixed(4), unit: 'ms' },
-                { label: 'Phase Difference', val: result.metrics.phaseDifference, unit: '°' },
+                { label: 'Peak Voltage (Vp)', val: result.metrics.peakVoltage, unit: 'V', accent: 'text-cyan-300' },
+                { label: 'Peak-to-Peak (Vpp)', val: result.metrics.peakToPeakVoltage, unit: 'V', accent: 'text-violet-300' },
+                { label: 'RMS Voltage (Vrms)', val: result.metrics.rmsVoltage, unit: 'V', accent: 'text-cyan-300' },
+                { label: 'Frequency', val: result.metrics.frequency, unit: 'Hz', accent: 'text-violet-200' },
+                { label: 'Time Period (T)', val: (result.metrics.period * 1000).toFixed(4), unit: 'ms', accent: 'text-pink-300' },
+                { label: 'Phase Difference', val: result.metrics.phaseDifference, unit: '°', accent: 'text-pink-300' },
               ].map((m) => (
-                <div key={m.label} className="rounded-xl border border-slate-800 bg-[#0D1322] p-4">
-                  <p className="text-xs text-slate-400">{m.label}</p>
+                <GlassPanel key={m.label} className="p-4">
+                  <p className="text-xs text-violet-200/75">{m.label}</p>
                   <p className="mt-1 font-mono text-xl font-semibold tabular-nums text-white">
-                    {m.val} <span className="text-xs text-cyan-400">{m.unit}</span>
+                    {m.val} <span className={`text-xs ${m.accent}`}>{m.unit}</span>
                   </p>
-                </div>
+                </GlassPanel>
               ))}
             </div>
           )}
 
-          <div className="rounded-xl border border-slate-800 bg-[#0D1322] p-5">
-            <PlotlyChart data={chartData} layout={chartLayout} height={390} />
-          </div>
+          <GlassPanel variant="dark-strong" className="relative overflow-hidden p-5 sm:p-6">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-4 font-mono">
+                <span className="text-cyan-300">CH1 · {waveformType.toUpperCase()}</span>
+                {compareEnabled && <span className="text-pink-300">CH2 · REF ({comparePhaseDeg}°)</span>}
+              </div>
+              <span className="font-mono text-[11px] tabular-nums text-violet-200/70">
+                {durationMs} ms window · {samples} samples
+              </span>
+            </div>
+            <div className="relative overflow-hidden rounded-xl border border-violet-300/20 bg-[#100622]/75 p-2">
+              <div className="em-scope-scanline pointer-events-none absolute inset-0 z-10" />
+              <PlotlyChart data={chartData} layout={chartLayout} height={380} />
+            </div>
+          </GlassPanel>
         </div>
       </div>
     </AppShell>

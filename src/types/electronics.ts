@@ -1,11 +1,97 @@
+export type ComponentCategory =
+  | 'passive'
+  | 'semiconductor'
+  | 'power'
+  | 'analog'
+  | 'digital'
+  | 'filter'
+  | 'connectivity';
+
+export type SimulationSupport = 'analog_mna' | 'digital_logic' | 'filter_model' | 'visual_only';
+
 export type ComponentKind =
+  // Passive
   | 'resistor'
+  | 'variable_resistor'
+  | 'potentiometer'
   | 'capacitor'
+  | 'polarized_capacitor'
   | 'inductor'
+  | 'transformer'
+  | 'switch'
+  | 'push_button'
+  | 'fuse'
+  // Semiconductor
+  | 'diode'
+  | 'zener_diode'
+  | 'led'
+  | 'photodiode'
+  | 'schottky_diode'
+  | 'rectifier_diode'
+  | 'npn_transistor'
+  | 'pnp_transistor'
+  | 'mosfet'
+  | 'jfet'
+  | 'scr'
+  | 'triac'
+  // Power
   | 'dc_source'
   | 'ac_source'
+  | 'dc_current_source'
+  | 'ac_current_source'
+  | 'battery'
   | 'ground'
-  | 'switch';
+  | 'signal_generator'
+  // Analog ICs
+  | 'opamp'
+  | 'comparator'
+  | 'voltage_regulator'
+  | 'rectifier'
+  | 'bridge_rectifier'
+  | 'timer_555'
+  | 'instrumentation_amp'
+  | 'amplifier_block'
+  // Digital Logic Gates & Sequential
+  | 'logic_input'
+  | 'logic_output'
+  | 'clock_input'
+  | 'gate_and'
+  | 'gate_or'
+  | 'gate_not'
+  | 'gate_nand'
+  | 'gate_nor'
+  | 'gate_xor'
+  | 'gate_xnor'
+  | 'ff_sr'
+  | 'ff_jk'
+  | 'ff_d'
+  | 'ff_t'
+  | 'mux_2to1'
+  | 'demux_1to2'
+  | 'encoder_4to2'
+  | 'decoder_2to4'
+  | 'half_adder'
+  | 'full_adder'
+  | 'counter_2bit'
+  | 'shift_register'
+  // Filters
+  | 'filter_rc_lowpass'
+  | 'filter_rc_highpass'
+  | 'filter_rl'
+  | 'filter_rlc_bandpass'
+  | 'filter_bandstop'
+  | 'filter_active_lp'
+  | 'filter_active_hp'
+  | 'filter_butterworth'
+  // Connectivity & Probes
+  | 'junction'
+  | 'input_terminal'
+  | 'output_terminal'
+  | 'voltage_probe'
+  | 'current_probe'
+  | 'scope_probe';
+
+export type WireKind = 'power' | 'ground' | 'signal' | 'digital';
 
 export interface CircuitComponentItem {
   id: string;
@@ -14,9 +100,22 @@ export interface CircuitComponentItem {
   value: number;
   unit: string;
   position: { x: number; y: number };
-  closed?: boolean; // for switch
-  frequency?: number; // for ac_source
-  phase?: number; // for ac_source
+  rotation?: number; // 0, 90, 180, 270
+  closed?: boolean; // for switch / push_button
+  blown?: boolean; // for fuse
+  frequency?: number; // for ac_source / signal_generator / clock
+  phase?: number; // for ac_source / signal_generator
+  tolerance?: string; // e.g., "5%"
+  voltageRating?: string; // e.g., "25 V"
+  currentRating?: string; // e.g., "1 A"
+  forwardVoltage?: number; // for diodes / LEDs
+  ledColor?: string; // for LED
+  wiperPercent?: number; // for potentiometer
+  logicState?: 0 | 1; // for logic_input / clock
+  secondaryValue?: number; // e.g., C in RC filter, or R2
+  secondaryUnit?: string;
+  gain?: number; // for amplifier / active filter
+  mode?: 'analog' | 'digital';
 }
 
 export interface CircuitWire {
@@ -25,6 +124,7 @@ export interface CircuitWire {
   sourceHandle: string;
   target: string;
   targetHandle: string;
+  wireKind?: WireKind;
 }
 
 export interface CircuitJSON {
@@ -70,7 +170,22 @@ export interface TopologyValidationResult {
   nodeCount: number;
   componentCount: number;
   wireCount: number;
+  unsupportedComponents?: string[];
   nets: Array<{ id: string; terminals: string[]; isGround: boolean }>;
+}
+
+export interface DcBranchResult {
+  componentId: string;
+  label: string;
+  type: ComponentKind;
+  valueDisplay: string;
+  nodeA: string;
+  nodeB: string;
+  voltageDrop: number;
+  current: number;
+  power: number;
+  state?: 'conducting' | 'reverse' | 'open' | 'closed' | 'active' | 'visual_only';
+  note?: string;
 }
 
 export interface DcSimulationResult {
@@ -78,26 +193,16 @@ export interface DcSimulationResult {
   errors: string[];
   warnings: string[];
   nodeVoltages: Array<{ nodeId: string; voltage: number; terminals: string[] }>;
-  branches: Array<{
-    componentId: string;
-    label: string;
-    type: ComponentKind;
-    valueDisplay: string;
-    nodeA: string;
-    nodeB: string;
-    voltageDrop: number;
-    current: number;
-    power: number;
-    note?: string;
-  }>;
+  branches: DcBranchResult[];
   totalSourcePower: number;
   totalDissipatedPower: number;
+  unsupportedComponents?: string[];
 }
 
 export interface TransientSimulationResult {
   circuitType: 'rc' | 'rl' | 'rlc';
   time: number[];
-  voltage: number[]; // capacitor voltage or resistor voltage
+  voltage: number[];
   current: number[];
   sourceVoltage: number[];
   inductorVoltage?: number[];
@@ -207,4 +312,17 @@ export interface DashboardSummary {
     subtitle: string;
     createdAt: string;
   }>;
+}
+
+export interface DigitalSimulationResult {
+  pinStates: Record<string, 0 | 1>; // key: `${compId}:${handle}`
+  nodeStates: Record<string, Record<string, 0 | 1>>;
+  edgeStates: Record<string, 0 | 1>;
+  nextMemory: Record<string, { q: 0 | 1; count?: number; reg?: Array<0 | 1> }>;
+  truthTable: {
+    inputs: Array<{ id: string; label: string }>;
+    outputs: Array<{ id: string; label: string }>;
+    rows: Array<{ inVals: Array<0 | 1>; outVals: Array<0 | 1> }>;
+  };
+  warnings: string[];
 }

@@ -175,6 +175,8 @@ function buildNets(circuit: CircuitJSON) {
     compMap.set(c.id, c);
     if (c.type === 'ground') {
       uf.add(`${c.id}:g`);
+    } else if (c.type === 'voltage_probe' || c.type === 'scope_probe') {
+      uf.add(`${c.id}:a`);
     } else {
       uf.add(`${c.id}:a`);
       uf.add(`${c.id}:b`);
@@ -221,9 +223,40 @@ function buildNets(circuit: CircuitJSON) {
 // Circuit Topology Validator
 // ---------------------------------------------------------------------------
 
+const RESISTIVE_KINDS = new Set(['resistor', 'variable_resistor', 'potentiometer']);
+const CAPACITIVE_KINDS = new Set(['capacitor', 'polarized_capacitor']);
+const SHORT_KINDS = new Set(['inductor', 'junction', 'current_probe']);
+const SWITCH_KINDS = new Set(['switch', 'push_button']);
+const VOLTAGE_SOURCE_KINDS = new Set(['dc_source', 'battery']);
+const DIODE_KINDS = new Set(['diode', 'rectifier_diode', 'schottky_diode', 'zener_diode', 'led', 'photodiode']);
+const PROBE_HIGH_Z_KINDS = new Set(['voltage_probe', 'scope_probe']);
+const SUPPORTED_MNA_KINDS = new Set([
+  ...RESISTIVE_KINDS,
+  ...CAPACITIVE_KINDS,
+  ...SHORT_KINDS,
+  ...SWITCH_KINDS,
+  ...VOLTAGE_SOURCE_KINDS,
+  ...DIODE_KINDS,
+  ...PROBE_HIGH_Z_KINDS,
+  'fuse',
+  'dc_current_source',
+  'ac_source',
+  'ground',
+]);
+
+function getDiodeVf(c: CircuitComponentItem): number {
+  if (typeof c.forwardVoltage === 'number' && Number.isFinite(c.forwardVoltage) && c.forwardVoltage > 0) {
+    return c.forwardVoltage;
+  }
+  if (c.type === 'led') return c.value > 0 && c.value <= 5 ? c.value : 2.0;
+  if (c.type === 'schottky_diode') return 0.3;
+  return 0.7;
+}
+
 export function validateCircuitTopology(circuit: CircuitJSON): TopologyValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
+  const unsupportedComponents: string[] = [];
 
   if (!circuit.components || circuit.components.length === 0) {
     return {
@@ -233,8 +266,20 @@ export function validateCircuitTopology(circuit: CircuitJSON): TopologyValidatio
       nodeCount: 0,
       componentCount: 0,
       wireCount: 0,
+      unsupportedComponents: [],
       nets: [],
     };
+  }
+
+  for (const c of circuit.components) {
+    if (!SUPPORTED_MNA_KINDS.has(c.type)) {
+      unsupportedComponents.push(`${c.label} (${c.type})`);
+    }
+  }
+  if (unsupportedComponents.length > 0) {
+    warnings.push(
+      `DC MNA ignores visual/non-linear IC or digital blocks: ${unsupportedComponents.join(', ')}. Digital circuits can be simulated directly in Digital mode.`
+    );
   }
 
   const { termToNode, nodeTerminals, hasGround } = buildNets(circuit);
@@ -251,27 +296,29 @@ export function validateCircuitTopology(circuit: CircuitJSON): TopologyValidatio
     errors.push('Missing ground reference (GND). Add a Ground component and wire it to your circuit.');
   }
 
-  const sources = circuit.components.filter((c) => c.type === 'dc_source' || c.type === 'ac_source');
+  const sources = circuit.components.filter(
+    (c) => VOLTAGE_SOURCE_KINDS.has(c.type) || c.type === 'ac_source' || c.type === 'dc_current_source'
+  );
   if (sources.length === 0) {
-    warnings.push('No voltage source detected. Node voltages will evaluate to 0 V.');
+    warnings.push('No power source detected. Node voltages will evaluate to 0 V.');
   }
 
   for (const c of circuit.components) {
-    if (c.type === 'ground') continue;
+    if (c.type === 'ground' || PROBE_HIGH_Z_KINDS.has(c.type)) continue;
     const nA = termToNode.get(`${c.id}:a`);
     const nB = termToNode.get(`${c.id}:b`);
     if (nA === undefined || nB === undefined) continue;
     if (nA === nB) {
-      if (c.type === 'dc_source' || c.type === 'ac_source') {
+      if (VOLTAGE_SOURCE_KINDS.has(c.type) || c.type === 'ac_source') {
         errors.push(`Voltage source "${c.label}" is short-circuited across the same node.`);
       } else {
         warnings.push(`Component "${c.label}" has both terminals connected to the same node (${nA === 0 ? 'GND' : `N${nA}`}).`);
       }
     }
-    if (c.type === 'resistor' && c.value <= 0) {
-      errors.push(`Resistor "${c.label}" must have a strictly positive resistance value.`);
+    if (RESISTIVE_KINDS.has(c.type) && c.value <= 0) {
+      errors.push(`Component "${c.label}" must have a strictly positive resistance value.`);
     }
-    if (c.type === 'capacitor' && c.value <= 0) {
+    if (CAPACITIVE_KINDS.has(c.type) && c.value <= 0) {
       errors.push(`Capacitor "${c.label}" must have a strictly positive capacitance value.`);
     }
     if (c.type === 'inductor' && c.value <= 0) {
@@ -293,12 +340,15 @@ export function validateCircuitTopology(circuit: CircuitJSON): TopologyValidatio
     nodeCount: nodeTerminals.size,
     componentCount: circuit.components.length,
     wireCount: circuit.connections.length,
+    unsupportedComponents,
     nets,
   };
 }
 
 // ---------------------------------------------------------------------------
-// Modified Nodal Analysis (MNA) — Genuine DC Operating-Point Solver
+// Modified Nodal Analysis (MNA) — Iterative DC Operating-Point Solver
+// Supports linear R/L/C, DC voltage & current sources, switches, fuses,
+// junction nodes, probes, and piecewise-linear diodes/LEDs.
 // ---------------------------------------------------------------------------
 
 export function solveDcMna(circuit: CircuitJSON): DcSimulationResult {
@@ -312,118 +362,214 @@ export function solveDcMna(circuit: CircuitJSON): DcSimulationResult {
       branches: [],
       totalSourcePower: 0,
       totalDissipatedPower: 0,
+      unsupportedComponents: validation.unsupportedComponents,
     };
   }
 
-  const { termToNode, nodeTerminals } = buildNets(circuit);
+  // Filter to MNA-participating components for net extraction so visual blocks don't pollute nodes
+  const mnaCircuit: CircuitJSON = {
+    components: circuit.components.filter((c) => SUPPORTED_MNA_KINDS.has(c.type)),
+    connections: circuit.connections.filter((w) => {
+      const s = circuit.components.find((c) => c.id === w.source);
+      const t = circuit.components.find((c) => c.id === w.target);
+      return s && t && SUPPORTED_MNA_KINDS.has(s.type) && SUPPORTED_MNA_KINDS.has(t.type);
+    }),
+  };
+
+  const { termToNode, nodeTerminals } = buildNets(mnaCircuit);
   const nonGroundNodes = Array.from(nodeTerminals.keys()).filter((n) => n !== 0).sort((a, b) => a - b);
   const nodeIndexMap = new Map<number, number>();
   nonGroundNodes.forEach((n, idx) => nodeIndexMap.set(n, idx));
 
   const n = nonGroundNodes.length;
-  const voltageBranches: Array<{ comp: CircuitComponentItem; voltage: number; nA: number; nB: number }> = [];
+  const diodes = mnaCircuit.components.filter((c) => DIODE_KINDS.has(c.type));
+  // Iterative state: true = forward biased (conducting with Vf + Ron*I), false = reverse/open
+  const diodeOn = new Map<string, boolean>();
+  diodes.forEach((d) => diodeOn.set(d.id, true));
 
-  // Identify voltage sources and 0 V ideal short branches (inductors in DC, closed switches)
-  for (const c of circuit.components) {
-    if (c.type === 'ground') continue;
-    const nA = termToNode.get(`${c.id}:a`) ?? 0;
-    const nB = termToNode.get(`${c.id}:b`) ?? 0;
+  const RON = 1.0; // Ohms conducting dynamic resistance
+  const R_OFF = 1e8; // Ohms reverse leakage resistance (prevents singular matrix)
 
-    if (c.type === 'dc_source') {
-      const volts = c.value * unitScale(c.unit);
-      voltageBranches.push({ comp: c, voltage: volts, nA, nB });
-    } else if (c.type === 'ac_source') {
-      voltageBranches.push({ comp: c, voltage: 0, nA, nB });
-    } else if (c.type === 'inductor') {
-      // Ideal inductor acts as a short circuit (0 V drop) in DC steady state
-      voltageBranches.push({ comp: c, voltage: 0, nA, nB });
-    } else if (c.type === 'switch' && c.closed !== false) {
-      voltageBranches.push({ comp: c, voltage: 0, nA, nB });
+  let finalX: number[] | null = null;
+  let finalVoltageBranches: Array<{ comp: CircuitComponentItem; voltage: number; nA: number; nB: number }> = [];
+  let warnings = [...validation.warnings];
+
+  const maxIter = diodes.length > 0 ? 16 : 1;
+
+  for (let iter = 0; iter < maxIter; iter++) {
+    const voltageBranches: Array<{ comp: CircuitComponentItem; voltage: number; nA: number; nB: number }> = [];
+
+    for (const c of mnaCircuit.components) {
+      if (c.type === 'ground' || PROBE_HIGH_Z_KINDS.has(c.type)) continue;
+      const nA = termToNode.get(`${c.id}:a`) ?? 0;
+      const nB = termToNode.get(`${c.id}:b`) ?? 0;
+
+      if (VOLTAGE_SOURCE_KINDS.has(c.type)) {
+        // Right handle (b) is positive (+) and left handle (a) is negative (-) for left-to-right flow
+        voltageBranches.push({ comp: c, voltage: -(c.value * unitScale(c.unit)), nA, nB });
+      } else if (c.type === 'ac_source') {
+        voltageBranches.push({ comp: c, voltage: 0, nA, nB });
+      } else if (SHORT_KINDS.has(c.type)) {
+        voltageBranches.push({ comp: c, voltage: 0, nA, nB });
+      } else if (SWITCH_KINDS.has(c.type) && c.closed !== false) {
+        voltageBranches.push({ comp: c, voltage: 0, nA, nB });
+      }
     }
-  }
 
-  const m = voltageBranches.length;
-  const dim = n + m;
+    const m = voltageBranches.length;
+    const dim = n + m;
+    if (dim === 0) {
+      return {
+        valid: false,
+        errors: ['No solvable non-ground nodes found in the circuit.'],
+        warnings,
+        nodeVoltages: [],
+        branches: [],
+        totalSourcePower: 0,
+        totalDissipatedPower: 0,
+        unsupportedComponents: validation.unsupportedComponents,
+      };
+    }
 
-  if (dim === 0) {
-    return {
-      valid: false,
-      errors: ['No solvable non-ground nodes found in the circuit.'],
-      warnings: validation.warnings,
-      nodeVoltages: [],
-      branches: [],
-      totalSourcePower: 0,
-      totalDissipatedPower: 0,
+    const A: number[][] = Array.from({ length: dim }, () => new Array<number>(dim).fill(0));
+    const rhs = new Array<number>(dim).fill(0);
+
+    const stampResistor = (nA: number, nB: number, rOhms: number) => {
+      if (rOhms <= 0) return;
+      const g = 1 / rOhms;
+      const i = nA === 0 ? -1 : (nodeIndexMap.get(nA) ?? -1);
+      const j = nB === 0 ? -1 : (nodeIndexMap.get(nB) ?? -1);
+      if (i >= 0) A[i][i] += g;
+      if (j >= 0) A[j][j] += g;
+      if (i >= 0 && j >= 0) {
+        A[i][j] -= g;
+        A[j][i] -= g;
+      }
     };
-  }
 
-  const A: number[][] = Array.from({ length: dim }, () => new Array<number>(dim).fill(0));
-  const rhs = new Array<number>(dim).fill(0);
-
-  // Stamp resistors (conductance G = 1 / R)
-  for (const c of circuit.components) {
-    if (c.type !== 'resistor') continue;
-    const rOhms = c.value * unitScale(c.unit);
-    if (rOhms <= 0) continue;
-    const g = 1 / rOhms;
-    const nA = termToNode.get(`${c.id}:a`) ?? 0;
-    const nB = termToNode.get(`${c.id}:b`) ?? 0;
-    const i = nA === 0 ? -1 : (nodeIndexMap.get(nA) ?? -1);
-    const j = nB === 0 ? -1 : (nodeIndexMap.get(nB) ?? -1);
-    if (i >= 0) A[i][i] += g;
-    if (j >= 0) A[j][j] += g;
-    if (i >= 0 && j >= 0) {
-      A[i][j] -= g;
-      A[j][i] -= g;
-    }
-  }
-
-  // Stamp voltage sources & 0V short branches
-  voltageBranches.forEach((vb, idx) => {
-    const row = n + idx;
-    const i = vb.nA === 0 ? -1 : (nodeIndexMap.get(vb.nA) ?? -1);
-    const j = vb.nB === 0 ? -1 : (nodeIndexMap.get(vb.nB) ?? -1);
-    if (i >= 0) {
-      A[i][row] += 1;
-      A[row][i] += 1;
-    }
-    if (j >= 0) {
-      A[j][row] -= 1;
-      A[row][j] -= 1;
-    }
-    rhs[row] = vb.voltage;
-  });
-
-  // Check if any non-ground node has zero conductance & zero branch stamps (floating)
-  const warnings = [...validation.warnings];
-  const floatingNodes: string[] = [];
-  for (let i = 0; i < n; i++) {
-    const rowAbsSum = A[i].reduce((acc, v) => acc + Math.abs(v), 0);
-    if (rowAbsSum < 1e-12) {
-      floatingNodes.push(`N${nonGroundNodes[i]}`);
-    }
-  }
-  if (floatingNodes.length > 0) {
-    return {
-      valid: false,
-      errors: [
-        `Floating node(s) detected: ${floatingNodes.join(', ')}. Every non-ground node must have a closed DC path to ground.`,
-      ],
-      warnings,
-      nodeVoltages: [],
-      branches: [],
-      totalSourcePower: 0,
-      totalDissipatedPower: 0,
+    const stampCurrent = (nA: number, nB: number, amps: number) => {
+      // Current enters at nB, leaves at nA (so positive current from a -> b)
+      const i = nA === 0 ? -1 : (nodeIndexMap.get(nA) ?? -1);
+      const j = nB === 0 ? -1 : (nodeIndexMap.get(nB) ?? -1);
+      if (i >= 0) rhs[i] -= amps;
+      if (j >= 0) rhs[j] += amps;
     };
+
+    // Stamp passive resistors, fuses, and diode piecewise-linear models
+    for (const c of mnaCircuit.components) {
+      const nA = termToNode.get(`${c.id}:a`) ?? 0;
+      const nB = termToNode.get(`${c.id}:b`) ?? 0;
+
+      if (RESISTIVE_KINDS.has(c.type)) {
+        stampResistor(nA, nB, c.value * unitScale(c.unit));
+      } else if (c.type === 'fuse') {
+        stampResistor(nA, nB, c.blown ? R_OFF : 0.05);
+      } else if (c.type === 'dc_current_source') {
+        stampCurrent(nA, nB, c.value * unitScale(c.unit));
+      } else if (DIODE_KINDS.has(c.type)) {
+        if (diodeOn.get(c.id)) {
+          // Norton equivalent of (Vf in series with Ron): G = 1/Ron, current source Ieq = Vf/Ron from B to A
+          const vf = getDiodeVf(c);
+          stampResistor(nA, nB, RON);
+          stampCurrent(nA, nB, -vf / RON);
+        } else {
+          stampResistor(nA, nB, R_OFF);
+        }
+      }
+    }
+
+    // Stamp voltage sources & 0V short branches
+    voltageBranches.forEach((vb, idx) => {
+      const row = n + idx;
+      const i = vb.nA === 0 ? -1 : (nodeIndexMap.get(vb.nA) ?? -1);
+      const j = vb.nB === 0 ? -1 : (nodeIndexMap.get(vb.nB) ?? -1);
+      if (i >= 0) {
+        A[i][row] += 1;
+        A[row][i] += 1;
+      }
+      if (j >= 0) {
+        A[j][row] -= 1;
+        A[row][j] -= 1;
+      }
+      rhs[row] = vb.voltage;
+    });
+
+    // Floating node check on first iteration
+    if (iter === 0) {
+      const floatingNodes: string[] = [];
+      for (let i = 0; i < n; i++) {
+        const rowAbsSum = A[i].reduce((acc, v) => acc + Math.abs(v), 0);
+        if (rowAbsSum < 1e-12) {
+          floatingNodes.push(`N${nonGroundNodes[i]}`);
+        }
+      }
+      if (floatingNodes.length > 0) {
+        return {
+          valid: false,
+          errors: [
+            `Floating node(s) detected: ${floatingNodes.join(', ')}. Every non-ground node must have a closed DC path to ground.`,
+          ],
+          warnings,
+          nodeVoltages: [],
+          branches: [],
+          totalSourcePower: 0,
+          totalDissipatedPower: 0,
+          unsupportedComponents: validation.unsupportedComponents,
+        };
+      }
+    }
+
+    const x = solveLinearSystem(A, rhs);
+    if (!x) {
+      return {
+        valid: false,
+        errors: [
+          'Circuit matrix is singular. Common causes: conflicting voltage sources in parallel, voltage-source/inductor short loop, or a floating sub-circuit separated by an open switch or capacitor.',
+        ],
+        warnings,
+        nodeVoltages: [],
+        branches: [],
+        totalSourcePower: 0,
+        totalDissipatedPower: 0,
+        unsupportedComponents: validation.unsupportedComponents,
+      };
+    }
+
+    finalX = x;
+    finalVoltageBranches = voltageBranches;
+
+    if (diodes.length === 0) break;
+
+    const getV = (nodeIdx: number) => {
+      if (nodeIdx === 0) return 0;
+      const pos = nodeIndexMap.get(nodeIdx);
+      return pos === undefined ? 0 : x[pos];
+    };
+
+    let stateChanged = false;
+    for (const d of diodes) {
+      const nA = termToNode.get(`${d.id}:a`) ?? 0;
+      const nB = termToNode.get(`${d.id}:b`) ?? 0;
+      const vDrop = getV(nA) - getV(nB);
+      const vf = getDiodeVf(d);
+      const wasOn = Boolean(diodeOn.get(d.id));
+      const iDiode = wasOn ? (vDrop - vf) / RON : vDrop / R_OFF;
+
+      if (wasOn && iDiode <= 1e-9) {
+        diodeOn.set(d.id, false);
+        stateChanged = true;
+      } else if (!wasOn && vDrop >= vf) {
+        diodeOn.set(d.id, true);
+        stateChanged = true;
+      }
+    }
+    if (!stateChanged) break;
   }
 
-  const x = solveLinearSystem(A, rhs);
-  if (!x) {
+  if (!finalX) {
     return {
       valid: false,
-      errors: [
-        'Circuit matrix is singular. Common causes: conflicting voltage sources in parallel, voltage-source/inductor short loop, or a floating sub-circuit separated by an open switch or capacitor.',
-      ],
+      errors: ['Solver failed to converge.'],
       warnings,
       nodeVoltages: [],
       branches: [],
@@ -435,7 +581,7 @@ export function solveDcMna(circuit: CircuitJSON): DcSimulationResult {
   const getVoltage = (nodeIdx: number) => {
     if (nodeIdx === 0) return 0;
     const pos = nodeIndexMap.get(nodeIdx);
-    return pos === undefined ? 0 : x[pos];
+    return pos === undefined ? 0 : finalX![pos];
   };
 
   const nodeVoltages = [
@@ -452,8 +598,8 @@ export function solveDcMna(circuit: CircuitJSON): DcSimulationResult {
   ];
 
   const vBranchMap = new Map<string, number>();
-  voltageBranches.forEach((vb, idx) => {
-    vBranchMap.set(vb.comp.id, x[n + idx]);
+  finalVoltageBranches.forEach((vb, idx) => {
+    vBranchMap.set(vb.comp.id, finalX![n + idx]);
   });
 
   let totalSourcePower = 0;
@@ -462,47 +608,102 @@ export function solveDcMna(circuit: CircuitJSON): DcSimulationResult {
   const branches = circuit.components
     .filter((c) => c.type !== 'ground')
     .map((c) => {
+      if (!SUPPORTED_MNA_KINDS.has(c.type)) {
+        return {
+          componentId: c.id,
+          label: c.label,
+          type: c.type,
+          valueDisplay: `${c.value} ${c.unit}`.trim(),
+          nodeA: '—',
+          nodeB: '—',
+          voltageDrop: 0,
+          current: 0,
+          power: 0,
+          state: 'visual_only' as const,
+          note: 'Not modeled in linear DC MNA solver',
+        };
+      }
+
       const nA = termToNode.get(`${c.id}:a`) ?? 0;
       const nB = termToNode.get(`${c.id}:b`) ?? 0;
       const vA = getVoltage(nA);
       const vB = getVoltage(nB);
-      const vDrop = vA - vB;
+      const vDrop = PROBE_HIGH_Z_KINDS.has(c.type) ? vA : vA - vB;
       let current = 0;
       let power = 0;
+      let state: 'conducting' | 'reverse' | 'open' | 'closed' | 'active' | 'visual_only' | undefined;
       let note: string | undefined;
 
-      if (c.type === 'resistor') {
+      if (RESISTIVE_KINDS.has(c.type)) {
         const rOhms = c.value * unitScale(c.unit);
         current = vDrop / rOhms;
         power = vDrop * current;
         totalDissipatedPower += power;
-      } else if (c.type === 'capacitor') {
+        state = Math.abs(current) > 1e-6 ? 'active' : 'open';
+      } else if (c.type === 'fuse') {
+        const rOhms = c.blown ? R_OFF : 0.05;
+        current = vDrop / rOhms;
+        power = vDrop * current;
+        state = c.blown ? 'open' : 'closed';
+        note = c.blown ? 'Fuse blown (open circuit)' : 'Fuse intact';
+      } else if (CAPACITIVE_KINDS.has(c.type)) {
         current = 0;
         power = 0;
+        state = 'open';
         note = 'Open circuit in DC steady state';
-      } else if (c.type === 'inductor') {
+      } else if (SHORT_KINDS.has(c.type)) {
         current = vBranchMap.get(c.id) ?? 0;
         power = 0;
-        note = 'Short circuit (0 V) in DC steady state';
-      } else if (c.type === 'switch') {
+        state = 'closed';
+        note = c.type === 'inductor' ? 'Short circuit (0 V) in DC steady state' : 'Ideal 0 V branch';
+      } else if (SWITCH_KINDS.has(c.type)) {
         if (c.closed === false) {
           current = 0;
           power = 0;
+          state = 'open';
           note = 'Open switch';
         } else {
           current = vBranchMap.get(c.id) ?? 0;
           power = 0;
+          state = 'closed';
           note = 'Closed switch';
         }
-      } else if (c.type === 'dc_source') {
-        // MNA unknown current flows from + (a) to - (b) *inside* the source, so delivered power = -V * I_mna
+      } else if (PROBE_HIGH_Z_KINDS.has(c.type)) {
+        current = 0;
+        power = 0;
+        state = 'active';
+        note = `Node potential: ${round(vA, 4)} V`;
+      } else if (DIODE_KINDS.has(c.type)) {
+        const isOn = Boolean(diodeOn.get(c.id));
+        const vf = getDiodeVf(c);
+        if (isOn) {
+          current = Math.max(0, (vDrop - vf) / RON);
+          power = vDrop * current;
+          totalDissipatedPower += power;
+          state = 'conducting';
+          note = `Forward biased (Vf ≈ ${vf} V)`;
+        } else {
+          current = 0;
+          power = 0;
+          state = 'reverse';
+          note = `Reverse biased / below Vf (${vf} V)`;
+        }
+      } else if (VOLTAGE_SOURCE_KINDS.has(c.type)) {
         current = -(vBranchMap.get(c.id) ?? 0);
         power = vDrop * current;
         totalSourcePower += power;
+        state = 'active';
         note = 'Positive current leaves (+) terminal';
+      } else if (c.type === 'dc_current_source') {
+        current = c.value * unitScale(c.unit);
+        power = -vDrop * current;
+        totalSourcePower += Math.max(0, power);
+        state = 'active';
+        note = 'Constant DC current source';
       } else if (c.type === 'ac_source') {
         current = -(vBranchMap.get(c.id) ?? 0);
         power = 0;
+        state = 'active';
         note = '0 V DC offset model';
       }
 
@@ -510,12 +711,13 @@ export function solveDcMna(circuit: CircuitJSON): DcSimulationResult {
         componentId: c.id,
         label: c.label,
         type: c.type,
-        valueDisplay: `${c.value} ${c.unit}`,
+        valueDisplay: `${c.value} ${c.unit}`.trim(),
         nodeA: nA === 0 ? 'GND' : `N${nA}`,
-        nodeB: nB === 0 ? 'GND' : `N${nB}`,
+        nodeB: PROBE_HIGH_Z_KINDS.has(c.type) ? 'GND' : nB === 0 ? 'GND' : `N${nB}`,
         voltageDrop: round(vDrop, 6),
         current: round(current, 6),
         power: round(power, 6),
+        state,
         note,
       };
     });
@@ -528,6 +730,7 @@ export function solveDcMna(circuit: CircuitJSON): DcSimulationResult {
     branches,
     totalSourcePower: round(totalSourcePower, 6),
     totalDissipatedPower: round(totalDissipatedPower, 6),
+    unsupportedComponents: validation.unsupportedComponents,
   };
 }
 
